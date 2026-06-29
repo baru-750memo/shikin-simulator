@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="theme-color" content="#111111">
+  <title>未来資金シミュレーター</title>
+  <style>
+    /* ── リセット & 変数 ─────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black:  #111111;
+      --dark:   #222222;
+      --mid:    #555555;
+      --light:  #888888;
+      --pale:   #bbbbbb;
+      --border: #e0e0e0;
+      --div:    #ebebeb;
+      --bg:     #f5f5f5;
+      --card:   #ffffff;
+      --r:      12px;
+      --rsm:    8px;
+      --shadow: 0 2px 14px rgba(0,0,0,0.07);
+      --font:   -apple-system, BlinkMacSystemFont, 'Hiragino Sans',
+                'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    }
+
+    html { font-size: 16px; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--black);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+    }
+    .screen { min-height: 100dvh; display: flex; flex-direction: column; }
+
+    /* ════════════════════════════
+       入力画面
+    ════════════════════════════ */
+    .in-header {
+      background: var(--black);
+      color: #fff;
+      padding: 36px 20px 30px;
+      text-align: center;
+    }
+    .in-badge {
+      display: inline-block;
+      font-size: 10px; font-weight: 600;
+      letter-spacing: .14em; color: #555;
+      text-transform: uppercase; margin-bottom: 14px;
+    }
+    .in-title {
+      font-size: 24px; font-weight: 800;
+      letter-spacing: -.03em; line-height: 1.25;
+      margin-bottom: 10px;
+    }
+    .in-sub { font-size: 13px; color: #888; line-height: 1.7; }
+
+    .form-wrap {
+      flex: 1;
+      padding: 20px 16px 40px;
+      max-width: 480px; margin: 0 auto; width: 100%;
+    }
+    .sec-label {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: .12em; color: var(--pale);
+      text-transform: uppercase; margin: 24px 0 10px;
+    }
+
+    /* 手取りカード */
+    .income-card {
+      background: var(--dark);
+      border-radius: var(--r);
+      padding: 20px 18px 22px;
+    }
+    .income-hint { font-size: 11px; color: #555; font-weight: 500; margin-bottom: 10px; }
+    .income-row { display: flex; align-items: flex-end; gap: 8px; }
+    .income-field {
+      flex: 1; font-size: 30px; font-weight: 800;
+      font-family: var(--font); color: #fff;
+      background: transparent; border: none;
+      border-bottom: 2px solid #3a3a3a;
+      padding: 4px 0; outline: none;
+      text-align: right;
+      -moz-appearance: textfield; appearance: textfield;
+    }
+    .income-field::-webkit-inner-spin-button,
+    .income-field::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .income-field::placeholder { color: #3a3a3a; }
+    .income-field:focus { border-bottom-color: #666; }
+    .income-unit { font-size: 14px; color: #555; padding-bottom: 6px; white-space: nowrap; }
+
+    /* 支出カード */
+    .input-card {
+      background: var(--card);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .irow {
+      display: flex; align-items: center;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--div);
+      gap: 10px;
+    }
+    .irow:last-child { border-bottom: none; }
+    .irow-icon { font-size: 17px; width: 26px; text-align: center; flex-shrink: 0; }
+    .irow-label { flex: 1; font-size: 14px; font-weight: 500; color: var(--dark); min-width: 0; }
+    .irow-label small { display: block; font-size: 10px; color: var(--pale); font-weight: 400; margin-top: 1px; }
+    .irow-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .ifield {
+      width: 98px; text-align: right;
+      font-size: 15px; font-weight: 600;
+      font-family: var(--font); color: var(--black);
+      border: 1.5px solid var(--border);
+      border-radius: var(--rsm);
+      padding: 8px 10px; background: #fafafa;
+      outline: none;
+      -moz-appearance: textfield; appearance: textfield;
+      transition: border-color .15s;
+    }
+    .ifield::-webkit-inner-spin-button,
+    .ifield::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .ifield:focus { border-color: var(--black); background: #fff; }
+    .iunit { font-size: 12px; color: var(--pale); white-space: nowrap; }
+
+    .err { font-size: 12px; color: #c0392b; text-align: center; margin-top: 10px; display: none; }
+    .err.show { display: block; }
+
+    .btn-main {
+      display: block; width: 100%;
+      padding: 19px 24px;
+      background: var(--black); color: #fff;
+      font-size: 17px; font-weight: 700;
+      font-family: var(--font);
+      border: none; border-radius: var(--r);
+      cursor: pointer; text-align: center;
+      margin-top: 28px; letter-spacing: .04em;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity .15s;
+    }
+    .btn-main:active { opacity: .8; }
+    .form-foot { font-size: 11px; color: var(--pale); text-align: center; margin-top: 14px; line-height: 1.8; }
+
+    /* ════════════════════════════
+       結果画面
+    ════════════════════════════ */
+    #resultScreen { display: none; flex-direction: column; }
+
+    .res-header {
+      background: var(--black); color: #fff;
+      padding: 30px 20px 26px; text-align: center;
+    }
+    .res-hlabel { font-size: 10px; color: #444; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
+    .diag-badge {
+      display: inline-block;
+      background: #fff; color: var(--black);
+      font-size: 14px; font-weight: 800;
+      padding: 7px 20px; border-radius: 999px;
+      letter-spacing: .02em; margin-bottom: 10px;
+    }
+    .res-hsub { font-size: 12px; color: #666; line-height: 1.75; white-space: pre-line; }
+
+    .res-body {
+      flex: 1;
+      padding: 16px 16px 40px;
+      max-width: 480px; margin: 0 auto; width: 100%;
+    }
+
+    /* ── 数値カード ── */
+    .big-card {
+      background: var(--card);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding: 20px; margin-bottom: 12px;
+    }
+    .big-label { font-size: 11px; color: var(--light); font-weight: 600; letter-spacing: .04em; margin-bottom: 10px; }
+    .big-num {
+      font-size: 38px; font-weight: 900;
+      color: var(--black); letter-spacing: -.03em; line-height: 1;
+    }
+    .big-num.zero { font-size: 28px; color: var(--mid); }
+    .big-num.pos  { color: #1a9c4e; }
+    .big-note { font-size: 11px; color: var(--light); margin-top: 10px; line-height: 1.7; }
+
+    .gauge-wrap { margin-top: 14px; }
+    .gauge-bar { height: 7px; background: #ececec; border-radius: 999px; overflow: hidden; }
+    .gauge-fill {
+      height: 100%; background: var(--black);
+      border-radius: 999px; width: 0%;
+      transition: width .9s cubic-bezier(.25,.8,.25,1);
+    }
+    .gauge-labs { display: flex; justify-content: space-between; font-size: 10px; color: var(--pale); margin-top: 4px; }
+
+    .numrow {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 0; border-bottom: 1px solid var(--div); font-size: 14px;
+    }
+    .numrow:last-child { border-bottom: none; }
+    .numrow-l { color: var(--mid); }
+    .numrow-r { font-weight: 700; color: var(--dark); }
+    .numrow-r.neg { color: #b03030; }
+
+    /* ── セクション小見出し ── */
+    .res-sec-label {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: .12em; color: var(--pale);
+      text-transform: uppercase; margin: 16px 0 8px;
+    }
+    .sec-card {
+      background: var(--card);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding: 18px 18px 12px; margin-bottom: 12px;
+    }
+    .sec-ttl {
+      font-size: 12px; font-weight: 700; color: var(--dark);
+      letter-spacing: .04em;
+      padding-bottom: 10px; border-bottom: 1px solid var(--div); margin-bottom: 4px;
+    }
+
+    /* ── 今すぐ改善リスト ── */
+    .imp-item {
+      display: flex; flex-direction: column;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--div);
+      gap: 6px;
+    }
+    .imp-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .imp-top { display: flex; align-items: center; gap: 8px; }
+    .imp-tag {
+      display: inline-block;
+      font-size: 10px; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px;
+      white-space: nowrap; letter-spacing: .04em;
+    }
+    .imp-tag.now     { background: var(--black); color: #fff; }
+    .imp-tag.month   { background: #444; color: #fff; }
+    .imp-tag.consider{ background: #e0e0e0; color: var(--mid); }
+    .imp-name { font-size: 14px; font-weight: 700; color: var(--dark); }
+    .imp-desc { font-size: 12px; color: var(--mid); line-height: 1.5; }
+    .imp-how  { font-size: 11px; color: var(--light); line-height: 1.5; }
+    .imp-calc {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #f7f7f7; border-radius: var(--rsm);
+      padding: 8px 12px; margin-top: 4px;
+    }
+    .imp-calc-l { font-size: 11px; color: var(--light); }
+    .imp-calc-r { font-size: 13px; font-weight: 700; color: var(--dark); }
+
+    /* ── 運用シミュレーション ── */
+    .sim-wrap { margin-bottom: 12px; }
+
+    /* シナリオ凡例 */
+    .sim-legend {
+      display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .sim-legend-item {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 11px; color: var(--mid);
+    }
+    .sim-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    }
+    .dot-0   { background: #999; }
+    .dot-5   { background: #444; }
+    .dot-10  { background: var(--black); }
+
+    /* テーブル */
+    .sim-table {
+      width: 100%; border-collapse: collapse;
+      background: var(--card);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .sim-table th, .sim-table td {
+      padding: 11px 8px;
+      text-align: right;
+      border-bottom: 1px solid var(--div);
+      font-size: 13px;
+    }
+    .sim-table th {
+      font-size: 10px; font-weight: 700;
+      color: var(--pale); letter-spacing: .06em;
+      background: #fafafa; text-align: center;
+    }
+    .sim-table td:first-child {
+      text-align: left;
+      font-size: 12px; font-weight: 700;
+      color: var(--light); padding-left: 14px;
+    }
+    .sim-table th:first-child { text-align: left; padding-left: 14px; }
+    .sim-table tr:last-child td { border-bottom: none; }
+    .sim-table .col-0  { color: #999; font-weight: 600; }
+    .sim-table .col-5  { color: #444; font-weight: 700; }
+    .sim-table .col-10 { color: var(--black); font-weight: 800; }
+
+    /* 20年のハイライト行 */
+    .sim-table .row-20 td { background: #f7f7f7; }
+    .sim-table .row-20 td:first-child { color: var(--dark); }
+
+    .sim-note { font-size: 10px; color: var(--pale); margin-top: 8px; line-height: 1.7; }
+
+    /* ── 優先順位・アクション ── */
+    .pri-item {
+      display: flex; align-items: center;
+      gap: 12px; padding: 11px 0;
+      border-bottom: 1px solid var(--div);
+    }
+    .pri-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .pri-rank {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--black); color: #fff;
+      font-size: 11px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .pri-info { flex: 1; min-width: 0; }
+    .pri-name { font-size: 14px; font-weight: 600; color: var(--dark); }
+    .pri-note { font-size: 10px; color: var(--pale); margin-top: 1px; }
+    .pri-amt  { font-size: 13px; font-weight: 700; color: var(--dark); white-space: nowrap; }
+
+    .act-item { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--div); }
+    .act-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .act-num {
+      width: 22px; height: 22px;
+      border: 1.5px solid var(--black); border-radius: 50%;
+      font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 2px;
+    }
+    .act-txt { font-size: 13px; color: var(--dark); line-height: 1.65; }
+
+    /* ── 注意書き ── */
+    .disclaimer { background: #f0f0f0; border-radius: var(--rsm); padding: 14px 16px; margin-bottom: 16px; }
+    .dis-ttl { font-size: 10px; font-weight: 700; color: var(--mid); margin-bottom: 7px; letter-spacing: .06em; }
+    .dis-list { list-style: none; }
+    .dis-list li { font-size: 11px; color: var(--light); line-height: 1.8; padding-left: 12px; position: relative; }
+    .dis-list li::before { content: '·'; position: absolute; left: 0; }
+
+    /* ── CTAボタン ── */
+    .btn-cta {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 20px 22px;
+      background: var(--black); color: #fff;
+      font-size: 15px; font-weight: 700;
+      font-family: var(--font);
+      border: none; border-radius: var(--r);
+      cursor: pointer; text-decoration: none;
+      margin-bottom: 12px; letter-spacing: .02em;
+      -webkit-tap-highlight-color: transparent;
+      line-height: 1.4;
+    }
+    .btn-cta:active { opacity: .85; }
+    .btn-cta-inner { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+    .btn-cta-sub { font-size: 10px; font-weight: 500; color: #777; letter-spacing: .04em; }
+    .btn-cta-arrow { font-size: 20px; flex-shrink: 0; }
+
+    .btn-back {
+      display: block; width: 100%;
+      padding: 15px 24px; background: transparent;
+      color: var(--mid); font-size: 14px;
+      font-family: var(--font);
+      border: 1.5px solid var(--border);
+      border-radius: var(--r); cursor: pointer; text-align: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-back:active { background: #eee; }
+
+    /* ── アニメーション ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .anim { opacity: 0; animation: fadeUp .4s ease forwards; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════
+     入力画面
+══════════════════════════════════ -->
+<div id="inputScreen" class="screen">
+  <div class="in-header">
+    <div class="in-badge">Future Fund Simulator</div>
+    <h1 class="in-title">未来資金<br>シミュレーター</h1>
+    <p class="in-sub">月収とざっくり家計を入力するだけで<br>毎月いくら未来に回せるかがわかります</p>
+  </div>
+
+  <div class="form-wrap">
+    <div class="sec-label">月の手取り</div>
+    <div class="income-card">
+      <div class="income-hint">毎月の手取り収入（税引後）</div>
+      <div class="income-row">
+        <input type="number" id="income" class="income-field"
+          placeholder="250000" inputmode="numeric" min="0" max="9999999">
+        <span class="income-unit">円 / 月</span>
+      </div>
+    </div>
+
+    <div class="sec-label">毎月の支出（0円の項目は空欄でOK）</div>
+    <div class="input-card">
+      <div class="irow">
+        <span class="irow-icon">🏠</span>
+        <div class="irow-label">家賃・住居費<small>家賃・ローン・管理費など</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="rent" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">🍚</span>
+        <div class="irow-label">食費<small>外食・コンビニ含む</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="food" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">📱</span>
+        <div class="irow-label">通信費<small>スマホ・ネット回線など</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="telecom" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">🎵</span>
+        <div class="irow-label">サブスク合計<small>動画・音楽・ソフトなど</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="subscriptions" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">🚗</span>
+        <div class="irow-label">車・交通費<small>ガソリン・駐車・定期など</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="transport" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">🛡️</span>
+        <div class="irow-label">保険料<small>生命・医療・車・火災など</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="insurance" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">🍻</span>
+        <div class="irow-label">交際費・娯楽費<small>飲み会・趣味・美容など</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="entertainment" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">💳</span>
+        <div class="irow-label">借金・リボ・分割払い<small>毎月の返済・支払い額合計</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="debt" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+      <div class="irow">
+        <span class="irow-icon">📦</span>
+        <div class="irow-label">その他固定費<small>光熱費・日用品・習い事など</small></div>
+        <div class="irow-right">
+          <input type="number" class="ifield" id="other" placeholder="0" inputmode="numeric" min="0">
+          <span class="iunit">円</span>
+        </div>
+      </div>
+    </div>
+
+    <p id="errMsg" class="err">月の手取りを入力してください</p>
+    <button class="btn-main" onclick="diagnose()">診断する →</button>
+    <p class="form-foot">
+      入力内容はブラウザ内のみで計算されます<br>外部への送信・保存は一切行いません
+    </p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════
+     結果画面
+══════════════════════════════════ -->
+<div id="resultScreen">
+  <div class="res-header">
+    <div class="res-hlabel">あなたの診断タイプ</div>
+    <div id="diagBadge" class="diag-badge"></div>
+    <p id="diagSub" class="res-hsub"></p>
+  </div>
+
+  <div class="res-body">
+
+    <!-- 毎月の投資候補額 -->
+    <div class="big-card anim" style="animation-delay:.02s">
+      <div class="big-label">毎月の投資候補額（目安）</div>
+      <div id="ffNum" class="big-num"></div>
+      <p id="ffNote" class="big-note"></p>
+      <div class="gauge-wrap">
+        <div class="gauge-bar"><div class="gauge-fill" id="gaugeFill"></div></div>
+        <div class="gauge-labs"><span>0円</span><span id="gaugeMax"></span></div>
+      </div>
+    </div>
+
+    <!-- 収支内訳 -->
+    <div class="big-card anim" style="animation-delay:.07s">
+      <div class="sec-ttl">今月の収支内訳</div>
+      <div class="numrow"><span class="numrow-l">月の手取り</span><span class="numrow-r" id="rIncome"></span></div>
+      <div class="numrow"><span class="numrow-l">支出合計</span><span class="numrow-r" id="rExpense"></span></div>
+      <div class="numrow"><span class="numrow-l">現在の余力</span><span class="numrow-r" id="rSurplus"></span></div>
+      <div class="numrow"><span class="numrow-l">見直し候補額（目安）</span><span class="numrow-r" id="rReview"></span></div>
+    </div>
+
+    <!-- 今すぐ改善できること -->
+    <div class="res-sec-label anim" style="animation-delay:.12s">今すぐ改善できること</div>
+    <div class="sec-card anim" style="animation-delay:.14s" id="impCard">
+      <div class="sec-ttl">改善アクションリスト</div>
+      <div id="impList"></div>
+    </div>
+
+    <!-- 運用シミュレーション -->
+    <div class="res-sec-label anim" style="animation-delay:.20s">もし運用に回したら？</div>
+    <div class="sim-wrap anim" style="animation-delay:.22s">
+      <div class="sim-legend">
+        <div class="sim-legend-item"><div class="sim-dot dot-0"></div><span>そのまま貯金（0%）</span></div>
+        <div class="sim-legend-item"><div class="sim-dot dot-5"></div><span>投資（年率5%想定）</span></div>
+        <div class="sim-legend-item"><div class="sim-dot dot-10"></div><span>積極運用（年率10%想定）</span></div>
+      </div>
+      <table class="sim-table" id="simTable">
+        <thead>
+          <tr>
+            <th>年数</th>
+            <th>🏦 0%</th>
+            <th>📈 5%</th>
+            <th>🚀 10%</th>
+          </tr>
+        </thead>
+        <tbody id="simBody"></tbody>
+      </table>
+      <p class="sim-note">
+        ※ 毎月同額を積み立てた場合の複利計算による試算です<br>
+        ※ 想定利回りは実際の運用結果を保証するものではありません<br>
+        ※ 税金・手数料は考慮していません
+      </p>
+    </div>
+
+    <!-- 最初にやること -->
+    <div class="sec-card anim" style="animation-delay:.28s">
+      <div class="sec-ttl">最初にやること 3つ</div>
+      <div id="actList"></div>
+    </div>
+
+    <!-- 注意書き -->
+    <div class="disclaimer anim" style="animation-delay:.34s">
+      <div class="dis-ttl">ご利用にあたって</div>
+      <ul class="dis-list">
+        <li>本ツールの結果はあくまで目安です</li>
+        <li>投資・金融商品の助言・推奨ではありません</li>
+        <li>運用には元本割れリスクがあります</li>
+        <li>過去の運用実績は将来の利回りを保証しません</li>
+        <li>個人名・住所・口座情報の入力は不要です</li>
+        <li>入力内容は保存・送信されません</li>
+      </ul>
+    </div>
+
+    <!-- CTA -->
+    <div class="anim" style="animation-delay:.40s">
+      <button class="btn-cta" onclick="window.close()">
+        <div class="btn-cta-inner">
+          <span class="btn-cta-sub">あなたのタイプに合わせた</span>
+          <span>バルの投資法を聞く</span>
+        </div>
+        <span class="btn-cta-arrow">→</span>
+      </button>
+      <button class="btn-back" onclick="goBack()">← 入力画面に戻る</button>
+    </div>
+
+  </div>
+</div>
+
+
+<script>
+// ─────────────────────────────────────────
+// ユーティリティ
+// ─────────────────────────────────────────
+function val(id) {
+  var n = parseFloat(document.getElementById(id).value);
+  return (isNaN(n) || n < 0) ? 0 : n;
+}
+
+function yen(n) {
+  n = Math.round(n);
+  if (n < 0) return '−' + yen(-n);
+  if (n >= 100000000) return (Math.round(n / 10000000) / 10) + '億円';
+  if (n >= 10000)     return (Math.round(n / 1000) / 10) + '万円';
+  return n.toLocaleString('ja-JP') + '円';
+}
+function yenFull(n) { return Math.round(n).toLocaleString('ja-JP') + '円'; }
+
+// 複利計算（毎月積立）
+// FV = PMT × ((1+r)^n - 1) / r  (r = 月利)
+function fv(monthly, annualPct, years) {
+  if (monthly <= 0) return 0;
+  var n = years * 12;
+  if (annualPct === 0) return monthly * n;
+  var r = annualPct / 100 / 12;
+  return monthly * (Math.pow(1 + r, n) - 1) / r;
+}
+
+// ─────────────────────────────────────────
+// 診断タイプ
+// ─────────────────────────────────────────
+var DIAG = {
+  shortage: {
+    label: '収入不足タイプ',
+    sub:   '支出が手取りを上回っています。\nまず支出の全体像を把握するだけで、改善の糸口が見えてきます。',
+  },
+  payment: {
+    label: '支払い追われタイプ',
+    sub:   '借金・リボ・分割払いの負担が大きい状態です。\n返済の優先順位を整理すると、必ず出口が見えてきます。',
+  },
+  fixed: {
+    label: '固定費圧迫タイプ',
+    sub:   '家賃・車・保険など固定費が高めです。\n一度見直すだけで、毎月ずっと効果が続く改善ができます。',
+  },
+  leak: {
+    label: '小さい出費漏れタイプ',
+    sub:   '通信費・サブスクなど小さな固定費が積み重なっています。\n少し整理するだけで毎月数千〜数万円の余地が生まれます。',
+  },
+  ready: {
+    label: '未来資金準備タイプ',
+    sub:   '余力があります！\n積み立て・自己投資・緊急予備費を整えるステージです。',
+  },
+};
+
+function getType(income, surplus, v) {
+  if (surplus <= 0)                                          return 'shortage';
+  if (v.debt / income >= 0.15)                              return 'payment';
+  if ((v.rent + v.transport + v.insurance) / income >= 0.45) return 'fixed';
+  if ((v.telecom + v.subscriptions) >= 10000)               return 'leak';
+  if (surplus / income >= 0.2)                              return 'ready';
+  return 'leak';
+}
+
+// ─────────────────────────────────────────
+// 見直し候補（サマリー用）
+// ─────────────────────────────────────────
+var BENCHMARKS = [
+  { id: 'telecom',       name: '通信費',      bench: 5000,  note: '格安SIM基準 5,000円/月' },
+  { id: 'subscriptions', name: 'サブスク',    bench: 3000,  note: '厳選3,000円目安' },
+  { id: 'insurance',     name: '保険料',      bench: 15000, note: '適正見直し後 15,000円/月' },
+  { id: 'entertainment', name: '交際費・娯楽', bench: 15000, note: '月平均 15,000円' },
+  { id: 'transport',     name: '車・交通費',   bench: 20000, note: '月20,000円目安' },
+  { id: 'food',          name: '食費',        bench: 30000, note: '自炊ベース 30,000円/月' },
+];
+
+function calcReview(v) {
+  var items = [];
+  BENCHMARKS.forEach(function(b) {
+    var excess = Math.max(0, (v[b.id] || 0) - b.bench);
+    if (excess > 0) items.push({ name: b.name, note: b.note, candidate: Math.round(excess * 0.5) });
+  });
+  return items.sort(function(a, b) { return b.candidate - a.candidate; });
+}
+
+// ─────────────────────────────────────────
+// 今すぐ改善アクション（具体的）
+// ─────────────────────────────────────────
+function getImprovements(income, v) {
+  var items = [];
+
+  // ─ 今週中 ─
+  if (v.subscriptions > 3000) {
+    var s = Math.round((v.subscriptions - 3000) * 0.7);
+    if (s > 0) items.push({
+      tag: '今週中', cls: 'now',
+      name: 'サブスクを整理する',
+      desc: '使っていないサービスを洗い出して解約',
+      how:  'アプリ設定 → 今日中に対応可能',
+      monthly: s
+    });
+  }
+
+  if (v.telecom > 8000) {
+    items.push({
+      tag: '今週中', cls: 'now',
+      name: '通信費を格安SIMに変える',
+      desc: '大手キャリア → 格安SIMで大幅削減',
+      how:  'オンライン申し込みは今日完結（切替まで1〜2週間）',
+      monthly: Math.round(v.telecom - 4000)
+    });
+  } else if (v.telecom > 5000) {
+    items.push({
+      tag: '今月中', cls: 'month',
+      name: '通信プランを見直す',
+      desc: '格安SIM or 現キャリアの低価格プランへ変更',
+      how:  '料金比較サイトで選択肢を確認する',
+      monthly: Math.round((v.telecom - 4500) * 0.8)
+    });
+  }
+
+  // ─ 今月中 ─
+  if (v.insurance > 20000) {
+    items.push({
+      tag: '今月中', cls: 'month',
+      name: '保険の特約を見直す',
+      desc: '不要な特約を外すだけで月々の保険料を削減',
+      how:  '保険証券を取り出して特約一覧を確認する',
+      monthly: Math.round((v.insurance - 15000) * 0.5)
+    });
+  }
+
+  if (v.food > 45000) {
+    items.push({
+      tag: '今月中', cls: 'month',
+      name: '食費：外食を週1回自炊に変える',
+      desc: '小さな習慣変化で月の食費を圧縮',
+      how:  '今週1食だけ自炊に変えてみる',
+      monthly: Math.round((v.food - 35000) * 0.4)
+    });
+  }
+
+  // ─ 要検討 ─
+  if (v.debt > 0) {
+    items.push({
+      tag: '要検討', cls: 'consider',
+      name: '借金・リボの金利を確認する',
+      desc: '繰り上げ返済で利息負担を減らせる可能性が高い',
+      how:  '利用明細で「年利・実質年率」を確認する',
+      monthly: null
+    });
+  }
+
+  if (v.transport > 30000) {
+    items.push({
+      tag: '要検討', cls: 'consider',
+      name: '車・交通手段を見直す',
+      desc: 'カーシェア・公共交通・自転車への切り替えを検討',
+      how:  '1ヶ月の利用記録を取ってから判断する',
+      monthly: Math.round((v.transport - 20000) * 0.4)
+    });
+  }
+
+  if (v.rent > income * 0.35) {
+    items.push({
+      tag: '要検討', cls: 'consider',
+      name: '家賃の見直しを検討する',
+      desc: '手取りの35%超は家計を圧迫しやすい水準',
+      how:  '契約更新のタイミングで交渉 or 引越しを検討',
+      monthly: Math.round((v.rent - income * 0.3) * 0.5)
+    });
+  }
+
+  return items.slice(0, 5);
+}
+
+// ─────────────────────────────────────────
+// 最初にやること
+// ─────────────────────────────────────────
+var ACTIONS = {
+  shortage: [
+    '支出の全体像をメモに書き出す（把握するだけでOK）',
+    '食費・通信費・サブスクのうち1つだけ、来月の目標額を決める',
+    '副収入の選択肢を3つ調べてメモしておく',
+  ],
+  payment: [
+    '借金・リボの金利（年利）を全件確認して一覧にまとめる',
+    '新規の分割払い・リボ払いを今月から一時停止する',
+    '繰り上げ返済に月いくら回せるか計算してみる',
+  ],
+  fixed: [
+    '保険証券を取り出し、加入中の特約を全て書き出す',
+    '通信費を格安SIMに変えた場合の月額を調べて比較する',
+    '家賃は更新タイミングで交渉 or 引越し検討をカレンダーに入れる',
+  ],
+  leak: [
+    'サブスクの一覧をメモに書き出し、使っていないものをチェックする',
+    '通信費を格安SIMへ変更した場合の月額を今日調べる',
+    '今月1ヶ月間、コンビニ・自販機など少額支出を全て記録してみる',
+  ],
+  ready: [
+    '毎月の積立額を決めて、自動積立の設定を検討する',
+    '緊急予備費（生活費3〜6ヶ月分）が手元にあるか確認する',
+    '自己投資（学習・資格・健康）に充てる月額予算を決める',
+  ],
+};
+
+// ─────────────────────────────────────────
+// メイン診断
+// ─────────────────────────────────────────
+function diagnose() {
+  var income = val('income');
+  if (income <= 0) {
+    document.getElementById('errMsg').classList.add('show');
+    document.getElementById('income').focus();
+    return;
+  }
+  document.getElementById('errMsg').classList.remove('show');
+
+  var v = {
+    rent:          val('rent'),
+    food:          val('food'),
+    telecom:       val('telecom'),
+    subscriptions: val('subscriptions'),
+    transport:     val('transport'),
+    insurance:     val('insurance'),
+    entertainment: val('entertainment'),
+    debt:          val('debt'),
+    other:         val('other'),
+  };
+
+  var totalExp = v.rent + v.food + v.telecom + v.subscriptions +
+                 v.transport + v.insurance + v.entertainment + v.debt + v.other;
+  var surplus  = income - totalExp;
+  var revItems = calcReview(v);
+  var revTotal = revItems.reduce(function(s, x) { return s + x.candidate; }, 0);
+  var ff       = Math.max(0, surplus) + revTotal;
+  var dtype    = getType(income, surplus, v);
+  var dinfo    = DIAG[dtype];
+
+  // ── ヘッダー
+  document.getElementById('diagBadge').textContent = dinfo.label;
+  document.getElementById('diagSub').textContent   = dinfo.sub;
+
+  // ── 投資候補額
+  var ffEl = document.getElementById('ffNum');
+  if (ff > 0) { ffEl.textContent = yen(ff); ffEl.className = 'big-num pos'; }
+  else         { ffEl.textContent = '要見直し'; ffEl.className = 'big-num zero'; }
+
+  document.getElementById('ffNote').textContent = surplus < 0
+    ? '現在 ' + yen(Math.abs(surplus)) + ' の赤字ですが、見直しで ' + yen(revTotal) + ' の余地があります。'
+    : '現在の余力 ' + yen(surplus) + ' ＋ 見直し候補 ' + yen(revTotal) + ' の合計（目安）。';
+
+  var rate = income > 0 ? Math.min(ff / income, 1) : 0;
+  setTimeout(function() {
+    document.getElementById('gaugeFill').style.width = (rate * 100).toFixed(1) + '%';
+  }, 120);
+  document.getElementById('gaugeMax').textContent = yenFull(income);
+
+  // ── 収支内訳
+  document.getElementById('rIncome').textContent  = yenFull(income);
+  document.getElementById('rExpense').textContent = yenFull(totalExp);
+  var surpEl = document.getElementById('rSurplus');
+  surpEl.textContent = surplus >= 0 ? yen(surplus) : '−' + yen(Math.abs(surplus));
+  surpEl.className   = surplus >= 0 ? 'numrow-r' : 'numrow-r neg';
+  document.getElementById('rReview').textContent = '約 ' + yen(revTotal) + ' / 月';
+
+  // ── 今すぐ改善リスト
+  var impItems = getImprovements(income, v);
+  var impEl = document.getElementById('impList');
+  if (impItems.length === 0) {
+    impEl.innerHTML = '<p style="font-size:13px;color:#aaa;padding:10px 0 4px">目立った改善候補はありません。このまま積み立てを始めるステージです。</p>';
+  } else {
+    impEl.innerHTML = impItems.map(function(item) {
+      var calcHtml = '';
+      if (item.monthly && item.monthly > 0) {
+        var y5 = fv(item.monthly, 5, 5);
+        calcHtml = '<div class="imp-calc">' +
+          '<span class="imp-calc-l">月' + yen(item.monthly) + ' 削減 → 5%で5年積み立てると</span>' +
+          '<span class="imp-calc-r">約 ' + yen(y5) + '</span>' +
+          '</div>';
+      }
+      return '<div class="imp-item">' +
+        '<div class="imp-top">' +
+          '<span class="imp-tag ' + item.cls + '">' + item.tag + '</span>' +
+          '<span class="imp-name">' + item.name + '</span>' +
+        '</div>' +
+        '<div class="imp-desc">' + item.desc + '</div>' +
+        '<div class="imp-how">👉 ' + item.how + '</div>' +
+        calcHtml +
+      '</div>';
+    }).join('');
+  }
+
+  // ── 運用シミュレーション
+  var periods = [1, 3, 5, 10, 20];
+  var simRows = '';
+  periods.forEach(function(yr) {
+    var v0  = yen(fv(ff, 0,  yr));
+    var v5  = yen(fv(ff, 5,  yr));
+    var v10 = yen(fv(ff, 10, yr));
+    var cls = yr === 20 ? ' class="row-20"' : '';
+    simRows += '<tr' + cls + '>' +
+      '<td>' + yr + '年後</td>' +
+      '<td class="col-0">'  + v0  + '</td>' +
+      '<td class="col-5">'  + v5  + '</td>' +
+      '<td class="col-10">' + v10 + '</td>' +
+    '</tr>';
+  });
+  document.getElementById('simBody').innerHTML = simRows;
+
+  // ── 最初にやること
+  document.getElementById('actList').innerHTML = ACTIONS[dtype].map(function(txt, i) {
+    return '<div class="act-item">' +
+      '<div class="act-num">' + (i + 1) + '</div>' +
+      '<div class="act-txt">' + txt + '</div>' +
+    '</div>';
+  }).join('');
+
+  // ── 画面切り替え
+  document.getElementById('inputScreen').style.display = 'none';
+  var rs = document.getElementById('resultScreen');
+  rs.style.display = 'none';
+  rs.offsetHeight;
+  rs.style.display = 'flex';
+  window.scrollTo(0, 0);
+}
+
+function goBack() {
+  document.getElementById('resultScreen').style.display = 'none';
+  document.getElementById('inputScreen').style.display  = 'flex';
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
